@@ -1,6 +1,6 @@
 import { itemDetails } from "../models/db.js";
 
-const readcartitems = (req, res) => {
+const readcartitems = async (req, res) => {
     // express.request.body
 
     // let sql = "";
@@ -22,18 +22,15 @@ const readcartitems = (req, res) => {
     //     }
     // }
     //    console.log(req.body.ids);
-    itemDetails.find({refId: req.body.ids}, function (err, items) {
-        if (err) {
-            console.log("error query @ readcartitems: ");
-            console.log(err);
-            res.status(403).json({ "status": false, "message": "cart items download failed" })
-        }
-        else {
-            // console.log(items);
-            console.log("cart items downloaded sussessfully")
-            res.status(200).json(items)
-        }
-    })
+    try {
+        const items = await itemDetails.find({refId: req.body.ids});
+        console.log("cart items downloaded sussessfully")
+        res.status(200).json(items)
+    } catch (err) {
+        console.log("error query @ readcartitems: ");
+        console.log(err);
+        res.status(403).json({ "status": false, "message": "cart items download failed" })
+    }
 }
 
 export default readcartitems;

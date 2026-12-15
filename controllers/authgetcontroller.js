@@ -1,6 +1,4 @@
 import passport from 'passport';
-import mysql from 'mysql2';
-
 import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import { userDetails } from '../models/db.js'
 
@@ -21,31 +19,19 @@ passport.use(new GoogleStrategy({
         isAdmin: false
     }
 
-    userDetails.findOne({ "email": userObj.email }, function (err, user) {
-        // console.log(user)
-        if (err)
-            throw err;
-        else {
-            if (user) {
-                console.log("existing user: ")
-                // console.log(result[0])
-                return cb(null, user);
-            }
-            else {
-                userDetails.create(userObj, function (err, newuser) {
-                    // console.log(newuser)
-                    if (err) {
-                        console.log("error at create new user: ");
-                        console.log(err);
-                    }
-                    else {
-                        console.log("new user created")
-                        return cb(null, newuser);
-                    }
-                });
-            }
+    try {
+        const user = await userDetails.findOne({ "email": userObj.email });
+        if (user) {
+            console.log("existing user: ")
+            return cb(null, user);
         }
-    });
+        const newuser = await userDetails.create(userObj);
+        console.log("new user created")
+        return cb(null, newuser);
+    } catch (err) {
+        console.error("error finding or creating user:", err);
+        return cb(err);
+    }
 })
 )
 
@@ -57,20 +43,15 @@ passport.serializeUser((user, cb) => {
     console.log("---------------------serialised")
 });
 
-passport.deserializeUser((_id, cb) => {
-    // console.log(_id);
-    process.nextTick(() => {
-        userDetails.findById(_id, function (err, user) {
-            if (err) {
-                console.log("user not foud for deserialisation")
-                throw err;
-            }
-            else {
-                console.log("---------------------deserialised")
-                return cb(null, user);
-            }
-        })
-    });
+passport.deserializeUser(async (_id, cb) => {
+    try {
+        const user = await userDetails.findById(_id);
+        console.log("---------------------deserialised")
+        return cb(null, user);
+    } catch (err) {
+        console.error("error deserialising user:", err);
+        return cb(err);
+    }
 });
 
 
@@ -113,43 +94,36 @@ const authorize = (req, res) => {
     }
 }
 
-const allUsers = (req, res) => {
-    userDetails.find({}, function (err, user) {
-        if (err) {
-            console.log("error fetching all users")
-            console.log(err);
-            res.status(403).json({ "status": false, "message": err });
-        }
-        else {
-            console.log("---------------------deserialised")
-            console.log("fetched all users")
-            // console.log(result);
-            res.status(200).json(user);
-        }
-    })
+const allUsers = async (req, res) => {
+    try {
+        const user = await userDetails.find({});
+        console.log("fetched all users")
+        res.status(200).json(user);
+    } catch (err) {
+        console.log("error fetching all users")
+        console.log(err);
+        res.status(403).json({ "status": false, "message": err });
+    }
 }
 
-const checkUser = (req, res) => {
-    // console.log(req.body.emailId)
-    userDetails.findOne({ "email": req.body.emailId }, function (err, user) {
-        // console.log(user)
-        if (err) {
-            console.log("error @ fetch user")
-            console.log(err);
-            res.status(403).json({ "status": false, "message": err });
+const checkUser = async (req, res) => {
+    if (typeof req.body.emailId !== "string" || !req.body.emailId.trim()) {
+        return res.status(400).json({ status: false, message: "Email is required" });
+    }
+    try {
+        const user = await userDetails.findOne({ "email": req.body.emailId });
+        if (user) {
+            console.log("fetched user")
+            res.status(200).json({ "status": true, "user": user });
+        } else {
+            console.log("no user found")
+            res.status(200).json({ "status": false, "user": null });
         }
-        else {
-            // console.log(result);
-            if (user) {
-                console.log("fetched user")
-                res.status(200).json({ "status": true, "user": user });
-            }
-            else {
-                console.log("no user found")
-                res.status(200).json({ "status": false, "user": null });
-            }
-        }
-    });
+    } catch (err) {
+        console.log("error @ fetch user")
+        console.log(err);
+        res.status(403).json({ "status": false, "message": err });
+    }
 }
 
 const addAdmin = async (req, res) => {
@@ -158,19 +132,25 @@ const addAdmin = async (req, res) => {
     const entry = req.body.entry;
     const email = req.body.email;
 
+    if (typeof email !== "string" || !email.trim() ||
+        !["fName", "lName", "imgUrl", "isAdmin"].includes(entrySelect) ||
+        (entrySelect === "isAdmin"
+            ? ![true, false, "true", "false"].includes(entry)
+            : typeof entry !== "string")) {
+        return res.status(400).json({ status: false, msg: "Invalid user update" });
+    }
+
     // console.log(entrySelect);
     // console.log(entry);
-    userDetails.findOneAndUpdate({ "email": email }, { [entrySelect]: entry }, (err, user) => {
-        if (err) {
-            console.log("error updating user: ")
-            console.log(err);
-            res.status(403).json({ "status": false, "msg": "error updating user" });
-        }
-        else {
-            console.log("user updated")
-            res.status(200).json({ "status": true, "user": user });
-        }
-    })
+    try {
+        const user = await userDetails.findOneAndUpdate({ "email": email }, { [entrySelect]: entry });
+        console.log("user updated")
+        res.status(200).json({ "status": true, "user": user });
+    } catch (err) {
+        console.log("error updating user: ")
+        console.log(err);
+        res.status(403).json({ "status": false, "msg": "error updating user" });
+    }
 }
 
 export default success;
