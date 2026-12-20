@@ -1,4 +1,40 @@
 import { itemDetails } from "../models/db.js";
+import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
+
+const imageTypes = {
+    "image/jpeg": { extension: "jpg", matches: data => data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) },
+    "image/png": { extension: "png", matches: data => data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
+    "image/webp": { extension: "webp", matches: data => data.length >= 12 && data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP" }
+};
+
+const uploadItemImage = async (req, res) => {
+    const contentType = req.get("content-type")?.split(";")[0].trim().toLowerCase();
+    const imageType = imageTypes[contentType];
+    if (!imageType || !Buffer.isBuffer(req.body) || !imageType.matches(req.body)) {
+        return res.status(400).json({ status: false, message: "A valid JPEG, PNG or WebP image is required" });
+    }
+
+    const { SUPABASE_URL, SUPABASE_SECRET_KEY, SUPABASE_BUCKET } = process.env;
+    if (!SUPABASE_URL || !SUPABASE_SECRET_KEY || !SUPABASE_BUCKET) {
+        console.error("Supabase storage is not configured");
+        return res.status(503).json({ status: false, message: "Image storage is not configured" });
+    }
+
+    try {
+        const storage = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false }
+        }).storage.from(SUPABASE_BUCKET);
+        const path = `items/${randomUUID()}.${imageType.extension}`;
+        const { error } = await storage.upload(path, req.body, { contentType, upsert: false });
+        if (error) throw error;
+        const { data } = storage.getPublicUrl(path);
+        return res.status(200).json({ status: true, imageUrl: data.publicUrl });
+    } catch (error) {
+        console.error("Image upload failed:", error.message);
+        return res.status(500).json({ status: false, message: "Image upload failed" });
+    }
+};
 
 const addItem = async (req, res) => {
 
@@ -61,4 +97,4 @@ const readSingleItem = async (req, res) => {
 }
 
 export default addItem;
-export { readItem, readSingleItem };
+export { readItem, readSingleItem, uploadItemImage };
