@@ -69,6 +69,59 @@ test("authorization and record ownership", async t => {
         })).status, 400);
     });
 
+    await t.test("restricts and validates product image uploads", async () => {
+        const originalFetch = globalThis.fetch;
+        const oldConfig = {
+            SUPABASE_URL: process.env.SUPABASE_URL,
+            SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+            SUPABASE_BUCKET: process.env.SUPABASE_BUCKET
+        };
+        process.env.SUPABASE_URL = "https://storage.example.test";
+        process.env.SUPABASE_SECRET_KEY = "test-secret";
+        process.env.SUPABASE_BUCKET = "products";
+        let uploads = 0;
+        let failUpload = false;
+        globalThis.fetch = async (input, options) => {
+            if (String(input).startsWith("https://storage.example.test/")) {
+                uploads++;
+                if (failUpload) return new Response(JSON.stringify({ message: "Storage unavailable" }), { status: 500 });
+                return new Response(JSON.stringify({ Key: "products/items/test.png" }), {
+                    status: 200, headers: { "content-type": "application/json" }
+                });
+            }
+            return originalFetch(input, options);
+        };
+        t.after(() => {
+            globalThis.fetch = originalFetch;
+            for (const [key, value] of Object.entries(oldConfig)) {
+                if (value === undefined) delete process.env[key];
+                else process.env[key] = value;
+            }
+        });
+        const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+        const upload = (role, data = png, type = "image/png") => fetch(`${base}/item/image`, {
+            method: "POST",
+            headers: { "content-type": type, ...(role ? { "x-test-role": role } : {}) },
+            body: data
+        });
+        assert.equal((await upload()).status, 401);
+        assert.equal((await upload("user")).status, 403);
+        assert.equal((await upload("admin", Buffer.from("not an image"))).status, 400);
+        assert.equal((await upload("admin", Buffer.from("hello"), "image/svg+xml")).status, 400);
+        assert.equal((await upload("admin", Buffer.alloc(5 * 1024 * 1024 + 1))).status, 413);
+        assert.equal(uploads, 0);
+
+        const success = await upload("admin");
+        assert.equal(success.status, 200);
+        const result = await success.json();
+        assert.match(result.imageUrl, /^https:\/\/storage\.example\.test\/storage\/v1\/object\/public\/products\/items\/[0-9a-f-]+\.png$/);
+        assert.equal(uploads, 1);
+        failUpload = true;
+        assert.equal((await upload("admin")).status, 500);
+        delete process.env.SUPABASE_BUCKET;
+        assert.equal((await upload("admin")).status, 503);
+    });
+
     await t.test("logout destroys only the current session", async () => {
         assert.equal((await request("/auth/logout", "POST", "user")).status, 200);
         assert.equal(destroyedSessions, 1);

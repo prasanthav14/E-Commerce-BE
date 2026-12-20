@@ -17,7 +17,19 @@ recorded payments use the signed-in user's email. Frontend requests to these
 endpoints must include credentials.
 
 An initial admin must be provisioned directly in the database by a trusted
-operator. Firebase Storage rules are separate from backend authorization.
+operator.
+
+## Product images
+
+Create a public-read Supabase Storage bucket. Set `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY` (a server-side secret or legacy service-role key), and
+`SUPABASE_BUCKET` in the backend environment. Never expose the secret in the
+frontend. Only backend admins can upload through `POST /item/image`; uploads
+are limited to JPEG, PNG, and WebP files up to 5 MB. Do not grant public upload
+access to the bucket. Deploy the backend before deploying the updated frontend.
+
+Existing product image URLs are unchanged; migrate the Firebase files and update
+their MongoDB URLs separately before removing access to the old bucket.
 
 ## Payments
 
