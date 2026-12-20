@@ -1,7 +1,6 @@
 import 'dotenv/config'
 import express from 'express';
 const app = express();
-import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import passport from 'passport';
 import mongoose from 'mongoose';
@@ -17,7 +16,7 @@ import purchasehistoryrouter from "./routes/purchasehistoryrouter.js";
 async function startServer() {
   await mongoose.connect(process.env.MONGO_URL)
     .then(() => {
-      app.listen( process.env.PORT || 4000 , () => {
+      app.listen(4000, () => {
         console.log('Mongo and Server Started!');
       });
     })
@@ -30,8 +29,6 @@ startServer();
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
-app.use(cookieParser(process.env.SESSION_SECRET));
-
 app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false, // don't save session if unmodified
