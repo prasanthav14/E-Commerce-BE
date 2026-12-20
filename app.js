@@ -4,7 +4,6 @@ const app = express();
 import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import passport from 'passport';
-import mysql from 'mysql2';
 import mongoose from 'mongoose';
 import cors from "cors";
 

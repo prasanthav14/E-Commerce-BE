@@ -138,13 +138,24 @@ const itemDetailsSchema = mongoose.Schema(
   }
 )
 
+const paymentOrderSchema = new mongoose.Schema({
+  orderId: { type: String, required: true, unique: true },
+  email: { type: String, required: true },
+  kind: { type: String, enum: ["rental", "booking"], required: true },
+  amount: { type: Number, required: true },
+  paymentType: { type: String, required: true },
+  cart: [{ id: String, qty: Number }],
+  bookingData: mongoose.Schema.Types.Mixed,
+}, { timestamps: true });
+
 const successPaymentItems = mongoose.model('successPaymentItems', successPaymentSchema);
 const failedPaymentItems = mongoose.model('failedPaymentItems', failedPaymentSchema);
 const successBookingPayments = mongoose.model('successBookingPayments', successBookingPaymentSchema);
 const failedBookingPayments = mongoose.model('failedBookingPayments', failedBookingPaymentSchema);
 const userDetails = mongoose.model('userDetails', userDetailsSchema);
 const itemDetails = mongoose.model('itemDetails', itemDetailsSchema);
+const paymentOrders = mongoose.model('paymentOrders', paymentOrderSchema);
 
 
 export default failedPaymentItems
-export { successPaymentItems, successBookingPayments, failedBookingPayments, userDetails, itemDetails }
+export { successPaymentItems, successBookingPayments, failedBookingPayments, userDetails, itemDetails, paymentOrders }

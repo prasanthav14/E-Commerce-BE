@@ -3,13 +3,14 @@ const router = express.Router();
 import passport from 'passport';
 
 import success, { authorize, allUsers, addAdmin, checkUser } from "../controllers/authgetcontroller.js"
+import { requireAdmin } from "../middleware/authorization.js";
 
 router.get("/success", success);
-router.get("/authorize", authorize);
+router.get("/authorize", requireAdmin, authorize);
 
-router.get("/allusers", allUsers);
-router.post("/admin", checkUser);
-router.patch("/admin", addAdmin);
+router.get("/allusers", requireAdmin, allUsers);
+router.post("/admin", requireAdmin, checkUser);
+router.patch("/admin", requireAdmin, addAdmin);
 
 router.get("/google", passport.authenticate('google'));
 
@@ -23,7 +24,6 @@ router.post("/logout", (req, res, next) => {
         if (err) { return next(err); }
         else {
             console.log("loggedout");
-            req.sessionStore.clear();
             req.session.destroy(function (err) {
                 if (err) { return next(err); }
                 else
