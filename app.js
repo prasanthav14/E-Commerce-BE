@@ -12,6 +12,8 @@ import cartrouter from "./routes/cartrouter.js";
 import payrouter from "./routes/payrouter.js";
 import purchasehistoryrouter from "./routes/purchasehistoryrouter.js";
 
+const isHttps = new URL(process.env.SERVER_URL).protocol === "https:";
+app.set("trust proxy", 1);
 
 async function startServer() {
   await mongoose.connect(process.env.MONGO_URL)
@@ -33,7 +35,11 @@ app.use(session({
   secret: process.env.SESSION_SECRET,
   resave: false, // don't save session if unmodified
   saveUninitialized: false, // don't create session until something stored
-  cookie: { maxAge: 60 * 60 * 24 * 1000 }
+  cookie: {
+    maxAge: 60 * 60 * 24 * 1000,
+    secure: isHttps,
+    sameSite: isHttps ? "none" : "lax"
+  }
 }));
 
 app.use(cors({
